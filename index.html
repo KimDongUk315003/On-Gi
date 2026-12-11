@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>온기 — 노인 위험 신호 감지 및 경고 서비스</title>
+<style>
+  :root {
+    --bg: #f7f1ea; --card: #ffffff; --ink: #33251c; --sub: #94796a; --line: #efe4d8; --soft: #fbf6f0;
+    --warm: #ef7a3c; --warm-l: #fde7d6;
+    --safe: #23a08b; --safe-l: #dcf3ee;
+    --caution: #eaa22e; --caution-l: #fcf0d6;
+    --danger: #e2533c; --danger-l: #fbe0da;
+    --crit: #b2302a;
+    --sh: 0 2px 4px rgba(90,55,30,.04), 0 8px 24px rgba(90,55,30,.07);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
+  button, select, input { font-family: inherit; }
+
+  /* 상단 */
+  .top { display: flex; align-items: center; gap: 22px; padding: 16px 28px; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .mark { width: 40px; height: 40px; border-radius: 13px; background: radial-gradient(circle at 35% 30%, #ffc28a, #ef7a3c 70%); box-shadow: 0 4px 12px rgba(239,122,60,.35); display: grid; place-items: center; }
+  .mark i { width: 14px; height: 14px; border-radius: 50%; background: #fff7ef; display: block; }
+  .brand b { font-size: 24px; letter-spacing: 1px; }
+  .brand small { display: block; font-size: 12px; color: var(--sub); margin-top: 1px; }
+  .nav { display: flex; gap: 4px; background: #efe5da; padding: 4px; border-radius: 12px; margin-left: 12px; }
+  .nav button { border: none; background: none; padding: 8px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--sub); cursor: pointer; }
+  .nav button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--sub); }
+  .live { display: flex; align-items: center; gap: 7px; background: #fff; padding: 7px 13px; border-radius: 20px; box-shadow: var(--sh); color: var(--ink); font-weight: 600; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .clock { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: var(--ink); }
+
+  main { padding: 0 28px 28px; }
+  .page { display: none; }
+  .page.on { display: block; }
+  .card { background: var(--card); border-radius: 18px; box-shadow: var(--sh); padding: 18px; }
+  .ttl { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .ttl h3 { margin: 0; font-size: 14.5px; }
+  .ttl small { color: var(--sub); font-size: 12px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+
+  /* 대상자 */
+  .who { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .face { width: 50px; height: 50px; border-radius: 16px; background: var(--warm-l); display: grid; place-items: center; font-size: 26px; }
+  .who b { font-size: 16.5px; }
+  .who small { display: block; color: var(--sub); margin-top: 3px; font-size: 12.5px; }
+  .who .chips { margin-left: auto; display: flex; gap: 6px; }
+  .chip { font-size: 11.5px; padding: 4px 9px; border-radius: 20px; background: var(--soft); color: var(--sub); border: 1px solid var(--line); }
+
+  /* 센서 카드 */
+  .sensors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sc { border: 1.5px solid var(--line); border-radius: 15px; padding: 13px 14px 11px; background: #fff; transition: border-color .3s, background .3s; }
+  .sc.c { border-color: #f3d08f; background: #fffcf5; }
+  .sc.d { border-color: #f1a596; background: #fff8f6; }
+  .sc .hd { display: flex; align-items: center; gap: 8px; }
+  .sc .ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 15px; }
+  .sc .nm { font-size: 13px; font-weight: 600; }
+  .sc .tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+  .tag.s { background: var(--safe-l); color: var(--safe); }
+  .tag.c { background: var(--caution-l); color: #b67a12; }
+  .tag.d { background: var(--danger-l); color: var(--danger); }
+  .sc .row { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+  .sc .val { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .sc .unit { font-size: 13px; color: var(--sub); font-weight: 600; margin-left: 3px; letter-spacing: 0; }
+  .sc .extra { font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+  .sc .extra b { color: var(--ink); }
+  .sc canvas { width: 100%; height: 40px; display: block; margin-top: 8px; }
+  .adj { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--sub); }
+  .adj input[type=range] { flex: 1; accent-color: var(--warm); height: 4px; }
+  .adj .mode { font-weight: 700; min-width: 30px; }
+  .adj .mode.m { color: var(--warm); }
+  .adj button { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 3px 8px; font-size: 11.5px; cursor: pointer; color: var(--sub); }
+  .adj button.hot { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 700; padding: 5px 12px; }
+  .adj button:disabled { opacity: .35; cursor: default; }
+
+  /* 위험도 */
+  .gWrap { position: relative; text-align: center; }
+  #gauge { width: 100%; max-width: 330px; aspect-ratio: 330 / 190; }
+  .gTxt { position: absolute; left: 0; right: 0; top: 62px; }
+  .gTxt .num { font-size: 52px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .gTxt .num small { font-size: 24px; }
+  .lvl { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 800; padding: 6px 16px; border-radius: 20px; }
+  .rules { display: flex; gap: 8px; justify-content: center; margin: 12px 0 4px; font-size: 11.5px; color: var(--sub); }
+  .rules span { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .bars { margin-top: 10px; }
+  .bar { display: grid; grid-template-columns: 74px 1fr 30px; align-items: center; gap: 10px; margin: 8px 0; font-size: 12.5px; }
+  .bar .tr { height: 9px; background: #f4ece3; border-radius: 6px; overflow: hidden; }
+  .bar .fl { height: 100%; width: 0; border-radius: 6px; transition: width .35s, background .35s; }
+  .bar .pc { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+  #trend { width: 100%; height: 130px; display: block; }
+
+  /* 오른쪽 */
+  .phone { background: #2b211c; border-radius: 34px; padding: 10px; box-shadow: var(--sh); }
+  .screen { background: #f8f2eb; border-radius: 26px; height: 430px; display: flex; flex-direction: column; overflow: hidden; }
+  .notch { width: 90px; height: 20px; background: #2b211c; border-radius: 0 0 12px 12px; margin: 0 auto; }
+  .pHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px; }
+  .pHead .mk { width: 24px; height: 24px; border-radius: 8px; background: radial-gradient(circle at 35% 30%, #ffc28a, #ef7a3c 70%); }
+  .pHead b { font-size: 13px; }
+  .pHead small { font-size: 11px; color: var(--sub); display: block; }
+  .pStat { margin: 0 12px 8px; background: #fff; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .pStat b { font-size: 18px; }
+  .feed { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+  .noti { background: #fff; border-radius: 13px; padding: 9px 11px; margin-bottom: 7px; font-size: 12px; line-height: 1.45; animation: pop .35s ease; position: relative; }
+  .noti::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--danger); }
+  .noti.e119::before { background: var(--crit); }
+  .noti.e119 { background: #fff2ee; }
+  .noti.ok::before { background: var(--safe); }
+  .noti b { display: block; font-size: 12.5px; margin-bottom: 1px; }
+  .noti small { color: var(--sub); font-size: 11px; }
+  @keyframes pop { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .scen { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .scen button { border: 1px solid var(--line); background: var(--soft); border-radius: 11px; padding: 9px 6px; font-size: 12.5px; cursor: pointer; color: var(--ink); font-weight: 600; transition: background .2s; }
+  .scen button:hover { background: var(--warm-l); }
+  .scen button.on { background: var(--warm); color: #fff; border-color: var(--warm); }
+  .scen button.wide { grid-column: span 2; }
+  .scDesc { font-size: 12px; color: var(--sub); margin-top: 9px; min-height: 17px; }
+  .ctrl { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--sub); }
+  .ctrl select, .ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 8px; font-size: 12px; cursor: pointer; color: var(--ink); }
+  .ctrl select { flex: 1; }
+
+  .bottom { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) 290px; gap: 18px; margin-top: 18px; }
+  .log { height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; }
+  .log div { padding: 5px 0; border-bottom: 1px solid var(--soft); display: flex; gap: 8px; }
+  .log time { color: var(--sub); font-variant-numeric: tabular-nums; flex: none; }
+  .log .w { color: var(--danger); font-weight: 700; }
+  .log .c { color: var(--crit); font-weight: 800; }
+  .log .g { color: var(--safe); }
+  .set { display: grid; grid-template-columns: 1fr; gap: 10px; font-size: 12.5px; }
+  .set label { display: grid; grid-template-columns: 112px 1fr 52px; align-items: center; gap: 8px; }
+  .set input[type=range] { accent-color: var(--warm); }
+  .set output { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .contacts { font-size: 12.5px; line-height: 1.9; }
+  .contacts span { color: var(--sub); }
+
+  .slot { flex: 1; display: flex; justify-content: center; min-width: 0; }
+  .toast { opacity: 0; transform: translateY(-6px); pointer-events: none; background: var(--danger); color: #fff; padding: 9px 10px 9px 18px; border-radius: 14px; font-size: 14.5px; font-weight: 700; box-shadow: 0 8px 22px rgba(178,48,42,.3); display: flex; align-items: center; gap: 14px; transition: all .3s; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: none; pointer-events: auto; animation: shake .5s; }
+  @keyframes shake { 20%,60% { transform: translateX(-4px); } 40%,80% { transform: translateX(4px); } }
+  .toast.e119 { background: var(--crit); }
+  .toast button { border: none; background: #fff; color: var(--crit); border-radius: 10px; padding: 7px 13px; font-weight: 800; cursor: pointer; font-size: 13px; }
+
+  /* 검증·원리 */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .note { font-size: 13px; color: var(--sub); line-height: 1.7; }
+  .note b { color: var(--ink); }
+  .runBtn { background: var(--warm); color: #fff; border: none; border-radius: 12px; padding: 11px 20px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(239,122,60,.3); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0; }
+  .kpi small { color: var(--sub); font-size: 12.5px; }
+  .kpi .big { font-size: 32px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--soft); }
+  th { color: var(--sub); font-weight: 600; font-size: 12.5px; border-bottom: 1.5px solid var(--line); }
+  .cmp { display: flex; align-items: center; gap: 8px; }
+  .cmp .tr { flex: 1; height: 8px; background: #f4ece3; border-radius: 5px; overflow: hidden; }
+  .cmp .fl { height: 100%; border-radius: 5px; }
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; gap: 10px; margin-bottom: 18px; }
+  .flow .st { background: #fff; border-radius: 16px; box-shadow: var(--sh); padding: 16px; }
+  .flow .st .n { width: 26px; height: 26px; border-radius: 8px; background: var(--warm-l); color: var(--warm); font-weight: 800; display: grid; place-items: center; margin-bottom: 8px; }
+  .flow .st b { display: block; margin-bottom: 4px; }
+  .flow .st small { color: var(--sub); line-height: 1.5; display: block; }
+  .flow .ar { align-self: center; color: var(--warm); font-size: 20px; font-weight: 800; }
+  .formula { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin: 10px 0; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><div class="mark"><i></i></div><div><b id="appName">온기</b><small>노인 위험 신호 감지 · 경고 서비스</small></div></div>
+  <div class="nav">
+    <button class="on" data-p="live">실시간 모니터링</button>
+    <button data-p="val">검증 실험</button>
+    <button data-p="how">작동 원리</button>
+  </div>
+  <div class="slot"><div class="toast" id="toast"></div></div>
+  <div class="status" style="margin-left:0"><div class="live"><i id="dot"></i><span id="liveTxt">모니터링 중</span></div><div>모의 시간 <span class="clock" id="clock">09:00</span></div></div>
+</div>
+
+<main>
+<!-- ============ 실시간 ============ -->
+<section class="page on" id="live">
+  <div class="layout">
+    <div class="card">
+      <div class="who">
+        <div class="face">👵</div>
+        <div><b>김순자 님 · 82세</b><small>전남 나주시 · 혼자 거주 · 스마트워치 착용</small></div>
+        <div class="chips"><span class="chip">평소 심박 72회</span><span class="chip">평소 산소포화도 97%</span></div>
+      </div>
+      <div class="sensors" id="sensors"></div>
+    </div>
+
+    <div class="card">
+      <div class="ttl"><h3>AI 종합 위험도</h3><small>5가지 신호 종합</small></div>
+      <div class="gWrap">
+        <canvas id="gauge" width="660" height="380"></canvas>
+        <div class="gTxt"><div class="num" id="rNum">0<small>%</small></div><div class="lvl" id="lvl">안전</div></div>
+      </div>
+      <div class="rules"><span>70% 이상 → 보호자 경고</span><span>90% 이상 → 119 신고</span></div>
+      <div class="bars" id="bars"></div>
+      <div class="ttl" style="margin:14px 0 6px"><h3>위험도 변화</h3><small>최근 3시간</small></div>
+      <canvas id="trend"></canvas>
+    </div>
+
+    <div>
+      <div class="phone">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="pHead"><div class="mk"></div><div><b>온기 보호자</b><small>딸 이미경 님의 휴대폰</small></div></div>
+          <div class="pStat"><div>어머니 현재 위험도<br><small style="color:var(--sub)" id="pCause">이상 없음</small></div><b id="pRisk">0%</b></div>
+          <div class="feed" id="feed"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="card">
+      <div class="ttl"><h3>상황 재현</h3><small>버튼을 누르면 해당 위험 상황이 시작됩니다</small></div>
+      <div class="scen" id="scen" style="grid-template-columns: repeat(4, 1fr);"></div>
+      <div class="scDesc" id="scDesc"></div>
+      <div class="ctrl">
+        진행 속도 <select id="speed"><option value="1000">느리게 (1분 = 1초)</option><option value="400" selected>보통 (1분 = 0.4초)</option><option value="150">빠르게 (1분 = 0.15초)</option></select>
+        <button id="pause">일시정지</button><button id="reset">처음부터</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ttl"><h3>경고 기준 설정</h3><small>보호자가 조절</small></div>
+      <div class="set">
+        <label>보호자 경고 <input type="range" id="thrW" min="50" max="85" value="70"><output id="oW">70%</output></label>
+        <label>119 자동 신고 <input type="range" id="thrC" min="80" max="98" value="90"><output id="oC">90%</output></label>
+        <label>무동작 감지 시작 <input type="range" id="inact" min="20" max="120" step="10" value="40"><output id="oI">40분</output></label>
+      </div>
+      <div class="note" style="font-size:11.5px;margin-top:8px">무동작은 감지 시작 후 80분에 걸쳐 서서히 점수가 오릅니다. 다른 신호가 정상이면 1시간 앉아 있어도 경고하지 않습니다.</div>
+    </div>
+    <div class="card">
+      <div class="ttl"><h3>기록</h3></div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 검증 ============ -->
+<section class="page" id="val">
+  <div class="card">
+    <div class="two">
+      <div>
+        <h3 style="margin-top:0">미션 반영 전·후 비교: 이상 감지까지 걸린 시간</h3>
+        <div class="note">
+          <b>반영 전</b> 센서마다 따로 고정 기준선만 확인<br>
+          &nbsp;&nbsp;온도 35℃ 이상 또는 8℃ 이하 · 심박 130회 이상 또는 45회 이하 · 산소포화도 88% 이하 · 3시간 무동작<br>
+          <b>반영 후</b> 온기 AI가 5가지 신호를 함께 보고 위험도 70% 이상이면 경고
+        </div>
+      </div>
+      <div class="note">
+        위험 상황 6종(폭염, 한파, 낙상, 심박 이상, 산소포화도 저하, 장시간 무활동)을 번갈아 20회 재현했다.
+        평상시 데이터도 20회(각 4시간) 돌려 잘못 울린 경고를 셌다. 모든 데이터는 프로그램이 만든 모의 데이터다.<br><br>
+        <button class="runBtn" id="runVal">20회 반복 실험 실행</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div id="byType"></div>
+    <div id="valTable" style="margin-top:20px"></div>
+  </div>
+</section>
+
+<!-- ============ 원리 ============ -->
+<section class="page" id="how">
+  <div class="flow">
+    <div class="st"><div class="n">1</div><b>워치·센서로 측정</b><small>SHT31 온도 · MAX30102 심박·산소포화도 · BMI270 충격·걸음 수</small></div><div class="ar">→</div>
+    <div class="st"><div class="n">2</div><b>신호별 이상 점수</b><small>각 신호를 평소 상태와 비교해 0~1 사이 점수로 바꾼다</small></div><div class="ar">→</div>
+    <div class="st"><div class="n">3</div><b>AI 종합 판단</b><small>점수에 가중치를 곱해 더하고, 함께 나타난 신호에 점수를 더 준 뒤 확률로 바꾼다</small></div><div class="ar">→</div>
+    <div class="st"><div class="n">4</div><b>단계별 경고</b><small>70% 이상 보호자 문자, 90% 이상 119·돌봄센터 자동 신고</small></div>
+  </div>
+  <div class="two">
+    <div class="card">
+      <h3 style="margin-top:0">신호별 이상 점수 기준</h3>
+      <table>
+        <tr><th>신호</th><th>센서</th><th>점수가 오르는 경우</th></tr>
+        <tr><td>급격한 온도 변화</td><td>SHT31</td><td style="text-align:left">10분 사이 1.5℃ 넘게 변할 때, 30℃ 넘는 고온, 12℃ 아래 저온</td></tr>
+        <tr><td>심박수 변화</td><td>MAX30102</td><td style="text-align:left">최근 5분 평균이 평소(72회)보다 12회 넘게 벗어날 때</td></tr>
+        <tr><td>혈중 산소포화도</td><td>MAX30102</td><td style="text-align:left">최근 5분 평균이 95.5% 아래로 내려갈 때</td></tr>
+        <tr><td>낙상</td><td>BMI270</td><td style="text-align:left">1.8g 넘는 충격 뒤 3분 넘게 움직임이 없을 때</td></tr>
+        <tr><td>활동량</td><td>BMI270</td><td style="text-align:left">걸음 수 0이 40분 넘게 이어질 때부터 서서히 상승</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">종합 판단 방식</h3>
+      <div class="formula">위험도 = 1 / (1 + e<sup>−z</sup>)<br><small style="color:var(--sub)">z = −3.2 + 4.5 × (신호 점수의 합) + 동시 발생 보정</small></div>
+      <div class="note">
+        고온과 심박 상승, 심박 이상과 산소포화도 저하, 낙상과 무동작처럼 같이 나타나면 더 위험한 조합에는 점수를 더 준다.<br>
+        신호 하나가 최대로 올라가면 위험도가 약 79%가 되어 경고가 나간다. 신호 두 개가 절반씩만 올라도 함께 나타나면 경고 기준을 넘는다.
+        그래서 센서마다 기준선을 넘을 때까지 기다리는 기존 방식보다 빨리 알아챈다.<br><br>
+        같은 온도 변화라도 천천히 변하면 점수가 낮고, 짧은 시간에 크게 변하면 점수가 높다. 실시간 화면에서 온도 슬라이더를 천천히 움직일 때와 한 번에 크게 움직일 때를 비교해 볼 수 있다.
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+// ===== 온기 시뮬레이션 + 위험도 판단 엔진 =====
+// 1 tick = 1분(모의 시간)
+
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+function gauss(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+const clip01 = (x) => Math.max(0, Math.min(1, x));
+const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+
+// 시나리오: 각 센서의 목표값을 바꿔 위험 상황을 재현
+const SCENARIOS = {
+  normal:   { name: '평상시',           desc: '실내 24℃, 생체 신호 정상, 가끔 움직임' },
+  heat:     { name: '폭염·냉방 꺼짐',   desc: '실내 온도 급상승 → 심박 증가, 활동 감소' },
+  cold:     { name: '한파·난방 꺼짐',   desc: '실내 온도 급하강 → 심박 증가, 활동 감소' },
+  fall:     { name: '낙상',             desc: '강한 충격 후 움직임 없음' },
+  heart:    { name: '심박 이상',        desc: '빈맥(심박 급상승)과 산소포화도 저하' },
+  hypoxia:  { name: '산소포화도 저하',  desc: '혈중 산소포화도가 서서히 떨어짐' },
+  inactive: { name: '장시간 무활동',    desc: '평소와 달리 오랫동안 움직임이 없음' },
+};
+
+function createSim(seed) {
+  const rng = makeRng(seed);
+  return {
+    rng,
+    t: 0,                // 경과 분
+    scenario: 'normal',
+    scenarioStart: 0,
+    temp: 24, hr: 72, spo2: 97, impact: 1.0, steps: 0,
+    immobile: 0,         // 연속 무동작 분
+    fallFlag: 0,         // 낙상 감지 후 남은 영향(0~1)
+    history: [],         // 최근 기록
+    override: { temp: null, hr: null, spo2: null, steps: null }, // 직접 조절 값
+    pendingFall: false,
+    cfg: { inactStart: 40, inactSpan: 80 }, // 무동작 몇 분부터 점수가 오르는지
+  };
+}
+
+function setScenario(sim, key) {
+  sim.scenario = key;
+  sim.scenarioStart = sim.t;
+  if (key === 'normal') { sim.fallFlag = 0; sim.immobile = 0; }
+}
+
+function approach(cur, target, k) { return cur + (target - cur) * k; }
+
+function stepSim(sim) {
+  const r = sim.rng;
+  const el = sim.t - sim.scenarioStart; // 시나리오 시작 후 경과 분
+  let tT = 24, tHR = 72, tO2 = 97, moveP = 0.35, kT = 0.15;
+
+  switch (sim.scenario) {
+    case 'heat':
+      tT = 24 + Math.min(12, el * 0.5);          // 24분 만에 36℃
+      tHR = 72 + Math.min(40, Math.max(0, el - 6) * 1.4);
+      tO2 = 97 - Math.min(3, Math.max(0, el - 15) * 0.15);
+      moveP = Math.max(0.02, 0.35 - el * 0.02);
+      kT = 0.3;
+      break;
+    case 'cold':
+      tT = 24 - Math.min(19, el * 0.8);          // 약 24분 만에 5℃
+      tHR = 72 + Math.min(28, Math.max(0, el - 6) * 1.0);
+      moveP = Math.max(0.02, 0.35 - el * 0.02);
+      kT = 0.3;
+      break;
+    case 'fall':
+      tHR = el < 30 ? 98 : 92;
+      moveP = 0;
+      break;
+    case 'heart':
+      tHR = 72 + Math.min(78, el * 5);
+      tO2 = 97 - Math.min(5, el * 0.3);
+      moveP = 0.1;
+      break;
+    case 'hypoxia':
+      tO2 = 97 - Math.min(11, el * 0.45);
+      tHR = 72 + Math.min(30, el * 1.0);
+      moveP = 0.15;
+      break;
+    case 'inactive':
+      moveP = 0;
+      tHR = 66;
+      break;
+  }
+
+  const o = sim.override;
+  if (o.temp !== null) { tT = o.temp; kT = 0.25; }
+  if (o.hr !== null) tHR = o.hr;
+  if (o.spo2 !== null) tO2 = o.spo2;
+
+  sim.temp = approach(sim.temp, tT, kT) + gauss(r) * 0.12;
+  sim.hr = approach(sim.hr, tHR, 0.25) + gauss(r) * 2.2;
+  sim.spo2 = Math.min(100, approach(sim.spo2, tO2, 0.25) + gauss(r) * 0.4);
+
+  // 움직임
+  let moving;
+  if (o.steps !== null) {
+    moving = o.steps > 0 && r() < 0.9;
+    sim.steps = moving ? Math.max(1, Math.round(o.steps + gauss(r) * 3)) : 0;
+  } else {
+    moving = r() < moveP;
+    sim.steps = moving ? Math.round(15 + r() * 45) : 0;
+  }
+  sim.impact = 1 + Math.abs(gauss(r)) * (moving ? 0.25 : 0.04);
+  if ((sim.scenario === 'fall' && el === 0) || sim.pendingFall) {
+    sim.pendingFall = false;
+    sim.impact = 3.2 + r() * 0.6;  // 낙상 충격
+    sim.fallFlag = 1;
+  }
+  sim.immobile = moving ? 0 : sim.immobile + 1;
+  if (moving) sim.fallFlag = Math.max(0, sim.fallFlag - 0.5);
+
+  sim.t += 1;
+  sim.history.push({ t: sim.t, temp: sim.temp, hr: sim.hr, spo2: sim.spo2, impact: sim.impact, steps: sim.steps, immobile: sim.immobile });
+  if (sim.history.length > 240) sim.history.shift();
+}
+
+// ---- AI 종합 판단 ----
+// 1단계: 각 신호를 0~1 이상 점수로 바꾼다
+// 2단계: 가중합 + 상호작용항(신호 동시 발생)을 로지스틱 함수로 위험 확률(%)로 변환
+function factorScores(sim) {
+  const h = sim.history;
+  const n = h.length;
+  const past = h[Math.max(0, n - 11)]; // 10분 전
+  const rate = n > 1 ? sim.temp - past.temp : 0; // 10분간 온도 변화
+  const tempScore = Math.max(
+    clip01((Math.abs(rate) - 1.5) / 3),       // 10분에 1.5℃ 넘게 변하면 상승, 4.5℃면 최대
+    clip01((sim.temp - 30) / 5),              // 30℃ 넘는 고온
+    clip01((12 - sim.temp) / 7)               // 12℃ 아래 저온
+  );
+  // 최근 5분 평균으로 순간 잡음 줄이기
+  const recent = h.slice(-5);
+  const avg = (k) => recent.reduce((s, x) => s + x[k], 0) / recent.length;
+  const hrA = recent.length ? avg('hr') : sim.hr;
+  const o2A = recent.length ? avg('spo2') : sim.spo2;
+  const hrScore = clip01((Math.abs(hrA - 72) - 12) / 35);
+  const o2Score = clip01((95.5 - o2A) / 6);
+  const maxImpact = Math.max(...h.slice(-30).map((x) => x.impact), 1);
+  const fallScore = Math.max(clip01((maxImpact - 1.8) / 1.2) * (sim.immobile >= 3 ? 1 : 0.4), sim.fallFlag * 0.9);
+  const actScore = clip01((sim.immobile - sim.cfg.inactStart) / sim.cfg.inactSpan);
+  return { temp: tempScore, hr: hrScore, spo2: o2Score, fall: fallScore, act: actScore };
+}
+
+const WEIGHTS = { bias: -3.2, temp: 4.5, hr: 4.5, spo2: 4.5, fall: 4.5, act: 4.5, fallAct: 2.0, tempHr: 3.0, hrO2: 3.0 };
+
+function riskOf(f) {
+  const w = WEIGHTS;
+  const parts = {
+    temp: w.temp * f.temp,
+    hr: w.hr * f.hr,
+    spo2: w.spo2 * f.spo2,
+    fall: w.fall * f.fall + w.fallAct * f.fall * f.act,
+    act: w.act * f.act,
+  };
+  parts.temp += w.tempHr * f.temp * f.hr / 2;
+  parts.hr += w.tempHr * f.temp * f.hr / 2 + w.hrO2 * f.hr * f.spo2 / 2;
+  parts.spo2 += w.hrO2 * f.hr * f.spo2 / 2;
+  const z = w.bias + parts.temp + parts.hr + parts.spo2 + parts.fall + parts.act;
+  return { risk: sigmoid(z) * 100, parts };
+}
+
+// 기존 방식(미션 반영 전): 센서마다 따로 고정 기준선만 넘는지 확인
+function singleThresholdAlarm(sim) {
+  const s = sim;
+  return s.temp >= 35 || s.temp <= 8 || s.hr >= 130 || s.hr <= 45 || s.spo2 <= 88 || s.immobile >= 180;
+}
+
+// ---- 검증: 모의 데이터 반복 실험 ----
+function runTrial(seed, scenario, opts = {}) {
+  const warm = opts.warm ?? 30, dur = opts.dur ?? 240, thr = opts.thr ?? 70;
+  const sim = createSim(seed);
+  let aiT = null, baseT = null, aiFalse = 0, baseFalse = 0;
+  for (let i = 0; i < warm; i++) {
+    stepSim(sim);
+    const { risk } = riskOf(factorScores(sim));
+    if (risk >= thr) aiFalse++;
+    if (singleThresholdAlarm(sim)) baseFalse++;
+  }
+  setScenario(sim, scenario);
+  for (let i = 0; i < dur; i++) {
+    stepSim(sim);
+    const { risk } = riskOf(factorScores(sim));
+    if (scenario === 'normal') {
+      if (risk >= thr) aiFalse++;
+      if (singleThresholdAlarm(sim)) baseFalse++;
+    } else {
+      if (aiT === null && risk >= thr) aiT = i + 1;
+      if (baseT === null && singleThresholdAlarm(sim)) baseT = i + 1;
+    }
+  }
+  return { aiT, baseT, aiFalse, baseFalse, dur };
+}
+
+function runValidation(n = 20, seed0 = 2026) {
+  const kinds = ['heat', 'cold', 'fall', 'heart', 'hypoxia', 'inactive'];
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const sc = kinds[i % kinds.length];
+    const r = runTrial(seed0 + i * 7919, sc);
+    rows.push({ i: i + 1, scenario: sc, ...r });
+  }
+  const normals = [];
+  for (let i = 0; i < n; i++) normals.push(runTrial(seed0 + 100000 + i * 104729, 'normal'));
+  return { rows, normals };
+}
+
+if (typeof module !== 'undefined') module.exports = { createSim, setScenario, stepSim, factorScores, riskOf, singleThresholdAlarm, runTrial, runValidation, SCENARIOS };
+
+
+const APP_NAME = '온기';
+document.getElementById('appName').textContent = APP_NAME;
+
+const SENSORS = [
+  { k: 'temp', ov: 'temp',  ic: '🌡️', bg: '#fde7d6', nm: '실내 온도',       unit: '℃',    col: '#ef7a3c', lo: -5, hi: 45, step: 0.5, hk: 'temp' },
+  { k: 'hr',   ov: 'hr',    ic: '❤️', bg: '#fbe0da', nm: '심박수',           unit: '회/분', col: '#e2533c', lo: 35, hi: 180, step: 1, hk: 'hr' },
+  { k: 'spo2', ov: 'spo2',  ic: '🫁', bg: '#dfeafa', nm: '혈중 산소포화도',  unit: '%',     col: '#4a7fc1', lo: 80, hi: 100, step: 0.5, hk: 'spo2' },
+  { k: 'act',  ov: 'steps', ic: '👣', bg: '#dcf3ee', nm: '걸음 수·활동량',   unit: '걸음/분', col: '#23a08b', lo: 0, hi: 80, step: 1, hk: 'steps' },
+  { k: 'fall', ov: null,    ic: '🧍', bg: '#ece3f6', nm: '낙상·충격',        unit: 'g',     col: '#8b5fb0', lo: 0.8, hi: 4.2, hk: 'impact' },
+];
+const LABEL = { temp: '온도 변화', hr: '심박수', spo2: '산소포화도', fall: '낙상', act: '활동량' };
+
+let sim, timer, alertLevel, riskHist, ackUntil, dragging = null;
+const $ = (id) => document.getElementById(id);
+const hhmm = (t) => { const m = 9 * 60 + t; return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const thrW = () => +$('thrW').value, thrC = () => +$('thrC').value;
+
+function buildUI() {
+  $('sensors').innerHTML = SENSORS.map(s => `
+    <div class="sc" id="sc_${s.k}" ${s.k === 'fall' ? 'style="grid-column: span 2"' : ''}>
+      <div class="hd"><div class="ic" style="background:${s.bg}">${s.ic}</div><div class="nm">${s.nm}</div><div class="tag s" id="t_${s.k}">정상</div></div>
+      <div class="row"><div class="val" id="v_${s.k}">-</div><div class="extra" id="x_${s.k}"></div></div>
+      <canvas id="c_${s.k}"></canvas>
+      <div class="adj">
+        ${s.ov ? `<span class="mode" id="m_${s.k}">자동</span>
+          <input type="range" id="r_${s.k}" min="${s.lo}" max="${s.hi}" step="${s.step}">
+          <button id="a_${s.k}" disabled>자동으로</button>`
+        : `<span>워치가 강한 충격을 감지하면 낙상 의심으로 판단합니다</span><span style="flex:1"></span><button class="hot" id="fallBtn">낙상 발생시키기</button>`}
+      </div>
+    </div>`).join('');
+
+  for (const s of SENSORS) {
+    if (!s.ov) continue;
+    const r = $('r_' + s.k);
+    r.addEventListener('pointerdown', () => dragging = s.k);
+    r.addEventListener('pointerup', () => dragging = null);
+    r.addEventListener('input', () => {
+      sim.override[s.ov] = +r.value;
+      $('m_' + s.k).textContent = '수동'; $('m_' + s.k).className = 'mode m';
+      $('a_' + s.k).disabled = false;
+    });
+    $('a_' + s.k).onclick = () => setAuto(s);
+  }
+  $('fallBtn').onclick = () => { sim.pendingFall = true; sim.override.steps = 0; markManual('act'); log('낙상 발생 (직접 조절)', ''); };
+
+  $('bars').innerHTML = Object.keys(LABEL).map(k => `
+    <div class="bar"><div>${LABEL[k]}</div><div class="tr"><div class="fl" id="b_${k}"></div></div><div class="pc" id="p_${k}">0</div></div>`).join('');
+
+  const sc = $('scen');
+  sc.innerHTML = Object.entries(SCENARIOS).map(([k, v]) => `<button data-k="${k}" class="${k === 'normal' ? 'on' : ''}">${v.name}</button>`).join('');
+  sc.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...sc.children].forEach(x => x.classList.toggle('on', x === b));
+    SENSORS.forEach(s => s.ov && setAuto(s));
+    setScenario(sim, b.dataset.k);
+    $('scDesc').textContent = SCENARIOS[b.dataset.k].desc;
+    log(`상황: ${SCENARIOS[b.dataset.k].name}`, '');
+    if (b.dataset.k === 'normal') clearAlert(true);
+  };
+  $('scDesc').textContent = SCENARIOS.normal.desc;
+
+  $('thrW').oninput = () => { $('oW').textContent = $('thrW').value + '%'; };
+  $('thrC').oninput = () => { $('oC').textContent = $('thrC').value + '%'; };
+  $('inact').oninput = () => { $('oI').textContent = $('inact').value + '분'; sim.cfg.inactStart = +$('inact').value; };
+}
+
+function markManual(k) { $('m_' + k).textContent = '수동'; $('m_' + k).className = 'mode m'; $('a_' + k).disabled = false; }
+function setAuto(s) {
+  sim.override[s.ov] = null;
+  $('m_' + s.k).textContent = '자동'; $('m_' + s.k).className = 'mode'; $('a_' + s.k).disabled = true;
+}
+
+function log(msg, cls) {
+  $('log').insertAdjacentHTML('afterbegin', `<div><time>${hhmm(sim.t)}</time><span class="${cls}">${msg}</span></div>`);
+}
+function notify(title, body, cls) {
+  $('feed').insertAdjacentHTML('afterbegin', `<div class="noti ${cls}"><b>${title}</b>${body}<br><small>${hhmm(sim.t)}</small></div>`);
+}
+function toast(html, cls) {
+  const t = $('toast');
+  t.className = 'toast show ' + cls; t.innerHTML = html;
+  t.querySelector('button').onclick = () => {
+    ackUntil = sim.t + 20; clearAlert(false);
+    log('보호자가 안전 확인 (20분간 경고 보류)', 'g');
+    notify('안전 확인 완료', '어머니 상태를 확인했습니다.', 'ok');
+  };
+}
+function clearAlert(byRecover) {
+  if (alertLevel > 0 && byRecover) { log('위험 상황 해소', 'g'); notify('위험 해소', '어머니 상태가 안정되었습니다.', 'ok'); }
+  alertLevel = 0; $('toast').classList.remove('show');
+}
+function topFactors(parts) {
+  return Object.entries(parts).sort((a, b) => b[1] - a[1]).filter(x => x[1] > 0.4).slice(0, 2).map(x => LABEL[x[0]]).join(', ') || '복합 요인';
+}
+
+function tick() {
+  stepSim(sim);
+  const f = factorScores(sim);
+  const { risk, parts } = riskOf(f);
+  riskHist.push(risk); if (riskHist.length > 180) riskHist.shift();
+  render(f, risk, parts);
+
+  const held = ackUntil && sim.t < ackUntil;
+  const cause = topFactors(parts);
+  if (risk >= thrC() && alertLevel < 2 && !held) {
+    alertLevel = 2;
+    log(`위험도 ${risk.toFixed(0)}% · 119·돌봄센터 자동 신고 (${cause})`, 'c');
+    notify('🚑 119 자동 신고됨', `위험도 ${risk.toFixed(0)}% · ${cause}<br>위치: 전남 나주시 ○○동 ○○아파트`, 'e119');
+    toast(`🚑 119 자동 신고 · 위험도 ${risk.toFixed(0)}% <button>안전 확인</button>`, 'e119');
+  } else if (risk >= thrW() && alertLevel < 1 && !held) {
+    alertLevel = 1;
+    log(`위험도 ${risk.toFixed(0)}% · 보호자에게 경고 전송 (${cause})`, 'w');
+    notify('⚠️ 어머니 위험 신호', `위험도 ${risk.toFixed(0)}% · 주요 원인: ${cause}<br>지금 연락해 보세요.`, '');
+    toast(`⚠️ 보호자 경고 전송 · ${cause} <button>안전 확인</button>`, '');
+  } else if (risk < 40 && alertLevel > 0) {
+    clearAlert(true);
+  }
+}
+
+// ---- 그리기 ----
+function fitCanvas(c) { const W = c.clientWidth * 2, H = c.clientHeight * 2; if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; return [c.getContext('2d'), W, H]; }
+
+function spark(id, data, col, lo, hi) {
+  const [g, W, H] = fitCanvas($(id));
+  g.clearRect(0, 0, W, H);
+  const d = data.slice(-90); if (d.length < 2) return;
+  const den = Math.max(d.length - 1, 1);
+  const pts = d.map((v, i) => [i / den * W, H - 6 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (H - 12)]);
+  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.lineTo(pts[pts.length - 1][0], H); g.lineTo(0, H); g.closePath();
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, col + '33'); gr.addColorStop(1, col + '00');
+  g.fillStyle = gr; g.fill();
+  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.strokeStyle = col; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
+}
+
+const riskColor = (r) => r >= thrC() ? '#b2302a' : r >= thrW() ? '#e2533c' : r >= 40 ? '#eaa22e' : '#23a08b';
+
+function drawGauge(r) {
+  const c = $('gauge'), g = c.getContext('2d'), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H - 40, R = 260, A = (p) => Math.PI + p / 100 * Math.PI;
+  g.lineCap = 'round'; g.lineWidth = 30;
+  g.beginPath(); g.arc(cx, cy, R, A(0), A(100)); g.strokeStyle = '#f4ece3'; g.stroke();
+  // 기준선 표시
+  for (const [p, col] of [[thrW(), '#e2533c'], [thrC(), '#b2302a']]) {
+    const a = A(p); g.lineWidth = 4; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)); g.lineTo(cx + Math.cos(a) * (R + 26), cy + Math.sin(a) * (R + 26)); g.strokeStyle = col; g.stroke();
+  }
+  g.lineCap = 'round'; g.lineWidth = 30;
+  if (r > 0.5) { g.beginPath(); g.arc(cx, cy, R, A(0), A(Math.max(1, r))); g.strokeStyle = riskColor(r); g.stroke(); }
+  g.font = '600 22px sans-serif'; g.fillStyle = '#94796a'; g.textAlign = 'center';
+  g.fillText('0', cx - R, cy + 36); g.fillText('100', cx + R, cy + 36);
+}
+
+function drawTrend() {
+  const [g, W, H] = fitCanvas($('trend'));
+  g.clearRect(0, 0, W, H);
+  const L = 56, y = (v) => H - 10 - v / 100 * (H - 20);
+  g.font = '600 20px sans-serif'; g.textAlign = 'left';
+  for (const [v, col] of [[thrW(), '#e2533c'], [thrC(), '#b2302a']]) {
+    g.setLineDash([6, 8]); g.strokeStyle = col + '99'; g.lineWidth = 2; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W, y(v)); g.stroke();
+    g.setLineDash([]); g.fillStyle = col; g.fillText(v + '%', 0, y(v) + 7);
+  }
+  const d = riskHist; if (d.length < 2) return;
+  const X = (i) => L + i / 179 * (W - L);
+  g.beginPath(); d.forEach((v, i) => i ? g.lineTo(X(i), y(v)) : g.moveTo(X(i), y(v)));
+  g.lineTo(X(d.length - 1), H); g.lineTo(L, H); g.closePath();
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ef7a3c40'); gr.addColorStop(1, '#ef7a3c00'); g.fillStyle = gr; g.fill();
+  g.beginPath(); d.forEach((v, i) => i ? g.lineTo(X(i), y(v)) : g.moveTo(X(i), y(v)));
+  g.strokeStyle = '#ef7a3c'; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
+}
+
+function render(f, risk, parts) {
+  $('clock').textContent = hhmm(sim.t);
+  const h = sim.history, past = h[Math.max(0, h.length - 11)];
+  const rate = sim.temp - past.temp;
+  const shown = {
+    temp: [sim.temp.toFixed(1), `10분간 <b>${rate >= 0 ? '+' : ''}${rate.toFixed(1)}℃</b>`],
+    hr: [Math.round(sim.hr), `평소 <b>72</b>`],
+    spo2: [sim.spo2.toFixed(1), `평소 <b>97</b>`],
+    act: [sim.steps, `무동작 <b>${sim.immobile}분</b>`],
+    fall: [sim.impact.toFixed(2), sim.fallFlag > 0 ? '<b style="color:var(--danger)">강한 충격 감지 후 움직임 없음</b>' : '최근 30분 큰 충격 없음'],
+  };
+  for (const s of SENSORS) {
+    const sc = f[s.k], cl = sc >= 0.7 ? 'd' : sc >= 0.3 ? 'c' : 's';
+    $('sc_' + s.k).className = 'sc ' + (cl === 's' ? '' : cl);
+    const t = $('t_' + s.k); t.className = 'tag ' + cl; t.textContent = cl === 'd' ? '위험' : cl === 'c' ? '주의' : '정상';
+    $('v_' + s.k).innerHTML = shown[s.k][0] + `<span class="unit">${s.unit}</span>`;
+    $('x_' + s.k).innerHTML = shown[s.k][1];
+    spark('c_' + s.k, h.map(x => x[s.hk]), s.col, s.lo, s.hi);
+    if (s.ov && sim.override[s.ov] === null && dragging !== s.k) $('r_' + s.k).value = s.k === 'act' ? sim.steps : sim[s.hk];
+  }
+  for (const k in parts) {
+    const b = $('b_' + k);
+    b.style.width = (f[k] * 100) + '%';
+    b.style.background = f[k] >= 0.7 ? '#e2533c' : f[k] >= 0.3 ? '#eaa22e' : '#23a08b';
+    $('p_' + k).textContent = (f[k] * 100).toFixed(0);
+  }
+  drawGauge(risk);
+  const col = riskColor(risk);
+  $('rNum').innerHTML = risk.toFixed(0) + '<small>%</small>'; $('rNum').style.color = col;
+  const lv = $('lvl');
+  lv.textContent = risk >= thrC() ? '매우 위험 · 119 신고' : risk >= thrW() ? '위험 · 보호자 경고' : risk >= 40 ? '주의 관찰' : '안전';
+  lv.style.color = col; lv.style.background = col + '1f';
+  $('pRisk').textContent = risk.toFixed(0) + '%'; $('pRisk').style.color = col;
+  $('pCause').textContent = risk >= 40 ? '주요 원인: ' + topFactors(parts) : '이상 없음';
+  drawTrend();
+}
+
+function start() {
+  clearInterval(timer);
+  sim = createSim(Date.now() % 100000); alertLevel = 0; riskHist = []; ackUntil = 0;
+  sim.cfg.inactStart = +$('inact').value;
+  for (let i = 0; i < 30; i++) stepSim(sim);
+  SENSORS.forEach(s => s.ov && setAuto(s));
+  $('log').innerHTML = ''; $('feed').innerHTML = '';
+  notify('온기 연결됨', '어머니(김순자 님) 모니터링을 시작했습니다.', 'ok');
+  document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', b.dataset.k === 'normal'));
+  $('scDesc').textContent = SCENARIOS.normal.desc;
+  $('toast').classList.remove('show');
+  log('모니터링 시작', 'g');
+  run();
+}
+function run() { clearInterval(timer); timer = setInterval(tick, +$('speed').value); }
+
+$('speed').onchange = run;
+$('pause').onclick = (e) => {
+  if (timer) { clearInterval(timer); timer = null; e.target.textContent = '계속'; $('liveTxt').textContent = '일시정지'; $('dot').style.background = '#eaa22e'; }
+  else { run(); e.target.textContent = '일시정지'; $('liveTxt').textContent = '모니터링 중'; $('dot').style.background = ''; }
+};
+$('reset').onclick = () => { $('pause').textContent = '일시정지'; $('liveTxt').textContent = '모니터링 중'; $('dot').style.background = ''; start(); };
+document.querySelectorAll('.nav button').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.nav button').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === t.dataset.p));
+  $('toast').style.visibility = t.dataset.p === 'live' ? 'visible' : 'hidden';
+});
+
+// ---- 검증 ----
+$('runVal').onclick = () => {
+  const { rows, normals } = runValidation(20);
+  const MAXT = 240, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const mA = mean(rows.map(r => r.aiT ?? MAXT)), mB = mean(rows.map(r => r.baseT ?? MAXT));
+  const fA = normals.reduce((s, x) => s + x.aiFalse, 0), fB = normals.reduce((s, x) => s + x.baseFalse, 0);
+  $('kpis').innerHTML = `
+    <div class="card kpi" style="box-shadow:none;border:1.5px solid var(--line)"><small>평균 감지 시간 · 반영 전</small><div class="big" style="color:var(--sub)">${mB.toFixed(1)}분</div></div>
+    <div class="card kpi" style="box-shadow:none;border:1.5px solid var(--warm)"><small>평균 감지 시간 · 반영 후</small><div class="big" style="color:var(--warm)">${mA.toFixed(1)}분</div></div>
+    <div class="card kpi" style="box-shadow:none;border:1.5px solid var(--line)"><small>변화</small><div class="big" style="color:var(--safe)">${((mA - mB) / mB * 100).toFixed(0)}%</div></div>
+    <div class="card kpi" style="box-shadow:none;border:1.5px solid var(--line)"><small>평상시 오경보 (반영 전 / 후)</small><div class="big">${fB}회 / ${fA}회</div></div>`;
+  const kinds = [...new Set(rows.map(r => r.scenario))];
+  const mx = Math.max(...kinds.map(k => mean(rows.filter(r => r.scenario === k).map(r => r.baseT ?? MAXT))));
+  $('byType').innerHTML = '<table><tr><th style="width:150px">위험 상황</th><th style="width:60px">반복</th><th>반영 전 → 반영 후 (평균 감지 시간)</th><th style="width:80px">변화</th></tr>' +
+    kinds.map(k => {
+      const rs = rows.filter(r => r.scenario === k), a = mean(rs.map(r => r.aiT ?? MAXT)), b = mean(rs.map(r => r.baseT ?? MAXT));
+      return `<tr><td>${SCENARIOS[k].name}</td><td>${rs.length}회</td><td>
+        <div class="cmp"><span style="width:62px;text-align:right;color:var(--sub)">${b.toFixed(1)}분</span><div class="tr"><div class="fl" style="width:${b / mx * 100}%;background:#d9c7b6"></div></div></div>
+        <div class="cmp" style="margin-top:4px"><span style="width:62px;text-align:right;color:var(--warm);font-weight:700">${a.toFixed(1)}분</span><div class="tr"><div class="fl" style="width:${a / mx * 100}%;background:var(--warm)"></div></div></div>
+        </td><td style="font-weight:700;color:var(--safe)">${((a - b) / b * 100).toFixed(0)}%</td></tr>`;
+    }).join('') + '</table>';
+  $('valTable').innerHTML = '<h3>회차별 결과</h3><table><tr><th>회차</th><th>위험 상황</th><th>반영 전 감지</th><th>반영 후 감지</th></tr>' +
+    rows.map(r => `<tr><td>${r.i}</td><td>${SCENARIOS[r.scenario].name}</td><td>${r.baseT ? r.baseT + '분' : '미감지'}</td><td style="color:var(--warm);font-weight:700">${r.aiT ? r.aiT + '분' : '미감지'}</td></tr>`).join('') + '</table>';
+};
+
+buildUI();
+start();
+</script>
+</body>
+</html>
